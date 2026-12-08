@@ -29,9 +29,10 @@ h1{font-size:26px;margin:0 0 2px;letter-spacing:.2px}
 .search:focus{border-color:#3b6ea5;background:#141d2b}
 main{max-width:720px;margin:0 auto}
 .group{margin:22px 0 6px;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:#6f869b;font-weight:700}
+.group.recent{color:#9fd0ff}
 .grid{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin:0 -6px}
 .cardwrap{width:50%;padding:6px}
-a.card{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;
+a.card{position:relative;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;
   text-decoration:none;color:inherit;background:#121926;border:1px solid #1e2a3a;border-radius:16px;
   padding:14px;height:100%;min-height:74px;transition:transform .08s ease,border-color .15s ease,background .15s ease}
 a.card:active{transform:scale(.97);border-color:#3b6ea5;background:#16202f}
@@ -42,6 +43,7 @@ a.card:active{transform:scale(.97);border-color:#3b6ea5;background:#16202f}
 .meta{min-width:0}
 .name{font-size:15px;font-weight:650;line-height:1.2}
 .desc{font-size:12px;color:#8aa0b4;margin-top:3px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:10px;color:#7d93a8;margin-top:3px;letter-spacing:.3px}
 .empty{color:#6f869b;text-align:center;padding:40px 0;font-size:15px;display:none}
 footer{max-width:720px;margin:26px auto 0;color:#56708a;font-size:11px;text-align:center}
 @media(min-width:540px){.cardwrap{width:33.333%}}
@@ -50,7 +52,7 @@ footer{max-width:720px;margin:26px auto 0;color:#56708a;font-size:11px;text-alig
 <body>
 <header>
   <div class="row"><h1>My Apps</h1><span class="count" id="count"></span></div>
-  <p class="sub">Every app, auto-updated · tap to open</p>
+  <p class="sub">Every app, auto-updated · recent first · tap to open</p>
   <input id="q" class="search" type="search" placeholder="Search apps…" autocomplete="off" autocorrect="off" autocapitalize="off">
 </header>
 <main id="main"></main>
@@ -59,6 +61,7 @@ footer{max-width:720px;margin:26px auto 0;color:#56708a;font-size:11px;text-alig
 <script>
 var OWNER='rapodacas';
 var CACHE_KEY='myapps_cache_v2';
+var OPENS_KEY='myapps_opens_v1';
 // Polished labels for known apps. Any app NOT listed still appears automatically
 // (under "More") using its repo name + GitHub description.
 var OVER={
@@ -83,41 +86,56 @@ var EXTRAS=[
  {repo:'madres-spirit-wear/prep',t:'Tournament Prep',i:'🧠',g:'Madres Softball',d:'Swipeable coaching cards',u:'https://rapodacas.github.io/madres-spirit-wear/prep/'}
 ];
 var GROUPS=['Faith','Madres Softball','Family','Community & Work','More'];
+var RECENT_MAX=6;
 
 function pretty(n){return n.replace(/[-_]+/g,' ').replace(/\b\w/g,function(c){return c.toUpperCase()});}
-function appFromRepo(r){var o=OVER[r.name]||{};return {repo:r.name,t:o.t||pretty(r.name),i:o.i||'✨',g:o.g||'More',d:o.d||r.description||'',u:'https://'+OWNER+'.github.io/'+r.name+'/'};}
+function appFromRepo(r){var o=OVER[r.name]||{};return {repo:r.name,t:o.t||pretty(r.name),i:o.i||'✨',g:o.g||'More',d:o.d||r.description||'',u:'https://'+OWNER+'.github.io/'+r.name+'/',p:r.pushed_at?Date.parse(r.pushed_at):0};}
 function buildList(repos){
  var apps=repos.filter(function(r){return r.has_pages&&!r.fork&&!r.archived;}).map(appFromRepo);
- EXTRAS.forEach(function(e){apps.push(e);});
+ var pmap={};apps.forEach(function(a){pmap[a.repo]=a.p;});
+ EXTRAS.forEach(function(e){var base=e.repo.split('/')[0];apps.push({repo:e.repo,t:e.t,i:e.i,g:e.g,d:e.d,u:e.u,p:pmap[base]||0});});
  return apps;
 }
-function seedApps(){var a=[];for(var k in OVER){if(OVER.hasOwnProperty(k))a.push(appFromRepo({name:k}));}EXTRAS.forEach(function(e){a.push(e);});return a;}
+function seedApps(){var a=[];for(var k in OVER){if(OVER.hasOwnProperty(k))a.push(appFromRepo({name:k}));}EXTRAS.forEach(function(e){a.push({repo:e.repo,t:e.t,i:e.i,g:e.g,d:e.d,u:e.u,p:0});});return a;}
 
 var main=document.getElementById('main'),empty=document.getElementById('empty'),q=document.getElementById('q'),countEl=document.getElementById('count');
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function groupRank(g){var i=GROUPS.indexOf(g);return i<0?GROUPS.length:i;}
 
+function opensGet(){try{return JSON.parse(localStorage.getItem(OPENS_KEY))||{};}catch(e){return {};}}
+var OPENS=opensGet();
+function score(a){return Math.max(OPENS[a.u]||0,a.p||0);}
+function ago(ms){if(!ms)return '';var s=(Date.now()-ms)/1000;if(s<90)return 'just now';var m=s/60;if(m<60)return Math.round(m)+'m ago';var h=m/60;if(h<24)return Math.round(h)+'h ago';var d=h/24;if(d<7)return Math.round(d)+'d ago';var w=d/7;if(w<5)return Math.round(w)+'w ago';return Math.round(d/30)+'mo ago';}
+
+function cardHTML(a,showTag){
+ var tag=showTag?'<span class="tag">'+(OPENS[a.u]&&OPENS[a.u]>=(a.p||0)?'opened ':'updated ')+esc(ago(score(a)))+'</span>':'';
+ return '<a class="card" href="'+esc(a.u)+'"><span class="ico">'+a.i+'</span>'+
+   '<span class="meta"><span class="name">'+esc(a.t)+'</span>'+(a.d?'<span class="desc">'+esc(a.d)+'</span>':'')+tag+'</span></a>';
+}
+function section(title,items,recent,showTag){
+ var h=document.createElement('div');h.className='group'+(recent?' recent':'');h.textContent=title;main.appendChild(h);
+ var grid=document.createElement('div');grid.className='grid';
+ items.forEach(function(a){var w=document.createElement('div');w.className='cardwrap';w.innerHTML=cardHTML(a,showTag);grid.appendChild(w);});
+ main.appendChild(grid);
+}
+
 function render(apps,filter){
  filter=(filter||'').trim().toLowerCase();
  countEl.textContent=apps.length+' apps';
  main.innerHTML='';
+ var shown=0;
+ if(!filter){
+  var recents=apps.slice().sort(function(a,b){return score(b)-score(a);}).slice(0,Math.min(RECENT_MAX,apps.length));
+  if(recents.length)section('Recent',recents,true,true);
+ }
  var groups=apps.map(function(a){return a.g;}).filter(function(g,i,arr){return arr.indexOf(g)===i;});
  groups.sort(function(a,b){var d=groupRank(a)-groupRank(b);return d||a.localeCompare(b);});
- var shown=0;
  groups.forEach(function(gname){
   var items=apps.filter(function(a){return a.g===gname && (!filter || (a.t+' '+a.d+' '+a.g+' '+a.repo).toLowerCase().indexOf(filter)>=0);});
   if(!items.length)return;
   items.sort(function(a,b){return a.t.localeCompare(b.t);});
   shown+=items.length;
-  var h=document.createElement('div');h.className='group';h.textContent=gname;main.appendChild(h);
-  var grid=document.createElement('div');grid.className='grid';
-  items.forEach(function(a){
-   var w=document.createElement('div');w.className='cardwrap';
-   w.innerHTML='<a class="card" href="'+esc(a.u)+'"><span class="ico">'+a.i+'</span>'+
-     '<span class="meta"><span class="name">'+esc(a.t)+'</span>'+(a.d?'<span class="desc">'+esc(a.d)+'</span>':'')+'</span></a>';
-   grid.appendChild(w);
-  });
-  main.appendChild(grid);
+  section(gname,items,false,false);
  });
  empty.style.display=shown?'none':'block';
 }
@@ -128,6 +146,12 @@ function cacheSet(apps){try{localStorage.setItem(CACHE_KEY,JSON.stringify({t:Dat
 var current=cacheGet()||seedApps();
 render(current,'');
 q.addEventListener('input',function(){render(current,q.value);});
+
+// Record a tap as "most recently accessed" (sync write completes before navigation).
+main.addEventListener('click',function(e){
+ var el=e.target,c=null;while(el&&el!==main){if(el.tagName==='A'&&el.className.indexOf('card')>=0){c=el;break;}el=el.parentNode;}
+ if(!c)return;var u=c.getAttribute('href');OPENS[u]=Date.now();try{localStorage.setItem(OPENS_KEY,JSON.stringify(OPENS));}catch(_){}
+},true);
 
 // Live auto-discovery: list every public repo that has GitHub Pages enabled.
 fetch('https://api.github.com/users/'+OWNER+'/repos?per_page=100&type=owner&sort=pushed',{headers:{'Accept':'application/vnd.github+json'}})

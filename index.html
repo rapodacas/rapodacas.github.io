@@ -20,7 +20,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Ar
   background-image:radial-gradient(1200px 500px at 50% -10%,rgba(60,110,160,.18),transparent 60%);
   padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px)}
 header{max-width:720px;margin:0 auto 14px}
+.row{display:-webkit-flex;display:flex;-webkit-align-items:baseline;align-items:baseline;-webkit-justify-content:space-between;justify-content:space-between}
 h1{font-size:26px;margin:0 0 2px;letter-spacing:.2px}
+.count{color:#6f869b;font-size:13px}
 .sub{color:#8aa0b4;font-size:13px;margin:0 0 14px}
 .search{width:100%;font-size:17px;font-family:inherit;color:#e8eef5;background:#121926;
   border:1px solid #223044;border-radius:14px;padding:13px 15px;outline:none}
@@ -39,7 +41,7 @@ a.card:active{transform:scale(.97);border-color:#3b6ea5;background:#16202f}
   border:1px solid #223044}
 .meta{min-width:0}
 .name{font-size:15px;font-weight:650;line-height:1.2}
-.desc{font-size:12px;color:#8aa0b4;margin-top:3px;line-height:1.25}
+.desc{font-size:12px;color:#8aa0b4;margin-top:3px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{color:#6f869b;text-align:center;padding:40px 0;font-size:15px;display:none}
 footer{max-width:720px;margin:26px auto 0;color:#56708a;font-size:11px;text-align:center}
 @media(min-width:540px){.cardwrap{width:33.333%}}
@@ -47,60 +49,93 @@ footer{max-width:720px;margin:26px auto 0;color:#56708a;font-size:11px;text-alig
 </head>
 <body>
 <header>
-  <h1>My Apps</h1>
-  <p class="sub">Everything in one place · tap to open</p>
+  <div class="row"><h1>My Apps</h1><span class="count" id="count"></span></div>
+  <p class="sub">Every app, auto-updated · tap to open</p>
   <input id="q" class="search" type="search" placeholder="Search apps…" autocomplete="off" autocorrect="off" autocapitalize="off">
 </header>
 <main id="main"></main>
 <p class="empty" id="empty">No apps match that.</p>
-<footer>Add to Home Screen to use it like an app.</footer>
+<footer>Add to Home Screen to use it like an app. · New apps appear here automatically.</footer>
 <script>
-var APPS=[
- // Faith
- {g:"Faith",n:"Names of Jesus",d:"Advent quiet time",i:"✝️",u:"https://rapodacas.github.io/names-of-jesus/"},
- {g:"Faith",n:"The Manger & the Majesty",d:"Christmas devotional",i:"👑",u:"https://rapodacas.github.io/manger-and-majesty/"},
- // Madres Softball
- {g:"Madres Softball",n:"Spirit Wear Order",d:"Jersey & gear order form",i:"👕",u:"https://rapodacas.github.io/madres-spirit-wear/"},
- {g:"Madres Softball",n:"Tournament Prep",d:"Swipeable coaching cards",i:"🧠",u:"https://rapodacas.github.io/madres-spirit-wear/prep/"},
- {g:"Madres Softball",n:"Lineups",d:"Beast-mode lineup builder",i:"📋",u:"https://rapodacas.github.io/beast-mode-lineups/"},
- {g:"Madres Softball",n:"Draft Board",d:"Softball draft board",i:"📝",u:"https://rapodacas.github.io/draft_app/"},
- {g:"Madres Softball",n:"Tryout App",d:"Manage tryout players",i:"🥎",u:"https://rapodacas.github.io/egsl_tryout_app/"},
- // Family
- {g:"Family",n:"29 Years — Raoul & Roxy",d:"Anniversary food tour",i:"❤️",u:"https://rapodacas.github.io/sd-food-tour/"},
- {g:"Family",n:"Family Beach Day",d:"Beach day plan",i:"🏖️",u:"https://rapodacas.github.io/beach-day/"},
- {g:"Family",n:"La Hacienda Build",d:"Backyard apartment build",i:"🏗️",u:"https://rapodacas.github.io/apartment-plan/"},
- {g:"Family",n:"Benefits Tracker",d:"Family benefits claims",i:"🩺",u:"https://rapodacas.github.io/benefits-tracker/"},
- {g:"Family",n:"Benefits Data Model",d:"Benefits data model v1",i:"🗂️",u:"https://rapodacas.github.io/benefits-model/"},
- {g:"Family",n:"Home Logs",d:"Property utility logs",i:"🏠",u:"https://rapodacas.github.io/home-logs/"},
- // Community & Work
- {g:"Community & Work",n:"Poly's Compass",d:"Home care registry",i:"🧭",u:"https://rapodacas.github.io/madness-care/"},
- {g:"Community & Work",n:"The Village",d:"Special-needs support registry",i:"🤝",u:"https://rapodacas.github.io/the-village/"},
- {g:"Community & Work",n:"PrivateMind",d:"Private local-first AI",i:"🔒",u:"https://rapodacas.github.io/privatemind/"}
+var OWNER='rapodacas';
+var CACHE_KEY='myapps_cache_v2';
+// Polished labels for known apps. Any app NOT listed still appears automatically
+// (under "More") using its repo name + GitHub description.
+var OVER={
+ 'names-of-jesus':{t:'Names of Jesus',i:'✝️',g:'Faith',d:'Advent quiet time'},
+ 'manger-and-majesty':{t:'The Manger & the Majesty',i:'👑',g:'Faith',d:'Christmas devotional'},
+ 'madres-spirit-wear':{t:'Spirit Wear Order',i:'👕',g:'Madres Softball',d:'Jersey & gear order form'},
+ 'beast-mode-lineups':{t:'Lineups',i:'📋',g:'Madres Softball',d:'Lineup builder'},
+ 'draft_app':{t:'Draft Board',i:'📝',g:'Madres Softball',d:'Softball draft board'},
+ 'egsl_tryout_app':{t:'Tryout App',i:'🥎',g:'Madres Softball',d:'Manage tryout players'},
+ 'sd-food-tour':{t:'29 Years — Raoul & Roxy',i:'❤️',g:'Family',d:'Anniversary food tour'},
+ 'beach-day':{t:'Family Beach Day',i:'🏖️',g:'Family',d:'Beach day plan'},
+ 'apartment-plan':{t:'La Hacienda Build',i:'🏗️',g:'Family',d:'Backyard apartment build'},
+ 'benefits-tracker':{t:'Benefits Tracker',i:'🩺',g:'Family',d:'Family benefits claims'},
+ 'benefits-model':{t:'Benefits Data Model',i:'🗂️',g:'Family',d:'Benefits data model'},
+ 'home-logs':{t:'Home Logs',i:'🏠',g:'Family',d:'Property utility logs'},
+ 'madness-care':{t:"Poly's Compass",i:'🧭',g:'Community & Work',d:'Home care registry'},
+ 'the-village':{t:'The Village',i:'🤝',g:'Community & Work',d:'Special-needs registry'},
+ 'privatemind':{t:'PrivateMind',i:'🔒',g:'Community & Work',d:'Private local-first AI'}
+};
+// Sub-path apps that aren't their own repo (added by hand).
+var EXTRAS=[
+ {repo:'madres-spirit-wear/prep',t:'Tournament Prep',i:'🧠',g:'Madres Softball',d:'Swipeable coaching cards',u:'https://rapodacas.github.io/madres-spirit-wear/prep/'}
 ];
-var main=document.getElementById('main'),empty=document.getElementById('empty'),q=document.getElementById('q');
-function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function render(filter){
+var GROUPS=['Faith','Madres Softball','Family','Community & Work','More'];
+
+function pretty(n){return n.replace(/[-_]+/g,' ').replace(/\b\w/g,function(c){return c.toUpperCase()});}
+function appFromRepo(r){var o=OVER[r.name]||{};return {repo:r.name,t:o.t||pretty(r.name),i:o.i||'✨',g:o.g||'More',d:o.d||r.description||'',u:'https://'+OWNER+'.github.io/'+r.name+'/'};}
+function buildList(repos){
+ var apps=repos.filter(function(r){return r.has_pages&&!r.fork&&!r.archived;}).map(appFromRepo);
+ EXTRAS.forEach(function(e){apps.push(e);});
+ return apps;
+}
+function seedApps(){var a=[];for(var k in OVER){if(OVER.hasOwnProperty(k))a.push(appFromRepo({name:k}));}EXTRAS.forEach(function(e){a.push(e);});return a;}
+
+var main=document.getElementById('main'),empty=document.getElementById('empty'),q=document.getElementById('q'),countEl=document.getElementById('count');
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function groupRank(g){var i=GROUPS.indexOf(g);return i<0?GROUPS.length:i;}
+
+function render(apps,filter){
  filter=(filter||'').trim().toLowerCase();
- main.innerHTML='';var shown=0,order=[],seen={};
- APPS.forEach(function(a){if(!seen[a.g]){seen[a.g]=1;order.push(a.g)}});
- order.forEach(function(gname){
-  var items=APPS.filter(function(a){return a.g===gname && (!filter || (a.n+' '+a.d+' '+a.g).toLowerCase().indexOf(filter)>=0)});
-  if(!items.length)return;shown+=items.length;
+ countEl.textContent=apps.length+' apps';
+ main.innerHTML='';
+ var groups=apps.map(function(a){return a.g;}).filter(function(g,i,arr){return arr.indexOf(g)===i;});
+ groups.sort(function(a,b){var d=groupRank(a)-groupRank(b);return d||a.localeCompare(b);});
+ var shown=0;
+ groups.forEach(function(gname){
+  var items=apps.filter(function(a){return a.g===gname && (!filter || (a.t+' '+a.d+' '+a.g+' '+a.repo).toLowerCase().indexOf(filter)>=0);});
+  if(!items.length)return;
+  items.sort(function(a,b){return a.t.localeCompare(b.t);});
+  shown+=items.length;
   var h=document.createElement('div');h.className='group';h.textContent=gname;main.appendChild(h);
   var grid=document.createElement('div');grid.className='grid';
   items.forEach(function(a){
    var w=document.createElement('div');w.className='cardwrap';
    w.innerHTML='<a class="card" href="'+esc(a.u)+'"><span class="ico">'+a.i+'</span>'+
-     '<span class="meta"><span class="name">'+esc(a.n)+'</span><span class="desc">'+esc(a.d)+'</span></span></a>';
+     '<span class="meta"><span class="name">'+esc(a.t)+'</span>'+(a.d?'<span class="desc">'+esc(a.d)+'</span>':'')+'</span></a>';
    grid.appendChild(w);
   });
   main.appendChild(grid);
  });
  empty.style.display=shown?'none':'block';
 }
-q.addEventListener('input',function(){render(q.value)});
-render('');
-if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+
+function cacheGet(){try{var o=JSON.parse(localStorage.getItem(CACHE_KEY));return (o&&o.apps&&o.apps.length)?o.apps:null;}catch(e){return null;}}
+function cacheSet(apps){try{localStorage.setItem(CACHE_KEY,JSON.stringify({t:Date.now(),apps:apps}));}catch(e){}}
+
+var current=cacheGet()||seedApps();
+render(current,'');
+q.addEventListener('input',function(){render(current,q.value);});
+
+// Live auto-discovery: list every public repo that has GitHub Pages enabled.
+fetch('https://api.github.com/users/'+OWNER+'/repos?per_page=100&type=owner&sort=pushed',{headers:{'Accept':'application/vnd.github+json'}})
+ .then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json();})
+ .then(function(repos){if(!Array.isArray(repos)||!repos.length)return;var apps=buildList(repos);if(!apps.length)return;current=apps;cacheSet(apps);render(apps,q.value);})
+ .catch(function(){/* offline or rate-limited: keep cached/seed list */});
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
 </script>
 </body>
 </html>

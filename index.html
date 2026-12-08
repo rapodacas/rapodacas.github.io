@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Raoul's Apps</title>
+<meta name="theme-color" content="#0b0f14">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Apps">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:#0b0f14;color:#e8eef5;min-height:100vh;
+  background-image:radial-gradient(1200px 500px at 50% -10%,rgba(60,110,160,.18),transparent 60%);
+  padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px)}
+header{max-width:720px;margin:0 auto 14px}
+h1{font-size:26px;margin:0 0 2px;letter-spacing:.2px}
+.sub{color:#8aa0b4;font-size:13px;margin:0 0 14px}
+.search{width:100%;font-size:17px;font-family:inherit;color:#e8eef5;background:#121926;
+  border:1px solid #223044;border-radius:14px;padding:13px 15px;outline:none}
+.search:focus{border-color:#3b6ea5;background:#141d2b}
+main{max-width:720px;margin:0 auto}
+.group{margin:22px 0 6px;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:#6f869b;font-weight:700}
+.grid{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin:0 -6px}
+.cardwrap{width:50%;padding:6px}
+a.card{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;
+  text-decoration:none;color:inherit;background:#121926;border:1px solid #1e2a3a;border-radius:16px;
+  padding:14px;height:100%;min-height:74px;transition:transform .08s ease,border-color .15s ease,background .15s ease}
+a.card:active{transform:scale(.97);border-color:#3b6ea5;background:#16202f}
+.ico{font-size:26px;line-height:1;margin-right:12px;-webkit-flex:none;flex:none;
+  width:44px;height:44px;border-radius:12px;background:#0e1826;display:-webkit-flex;display:flex;
+  -webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;
+  border:1px solid #223044}
+.meta{min-width:0}
+.name{font-size:15px;font-weight:650;line-height:1.2}
+.desc{font-size:12px;color:#8aa0b4;margin-top:3px;line-height:1.25}
+.empty{color:#6f869b;text-align:center;padding:40px 0;font-size:15px;display:none}
+footer{max-width:720px;margin:26px auto 0;color:#56708a;font-size:11px;text-align:center}
+@media(min-width:540px){.cardwrap{width:33.333%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>My Apps</h1>
+  <p class="sub">Everything in one place · tap to open</p>
+  <input id="q" class="search" type="search" placeholder="Search apps…" autocomplete="off" autocorrect="off" autocapitalize="off">
+</header>
+<main id="main"></main>
+<p class="empty" id="empty">No apps match that.</p>
+<footer>Add to Home Screen to use it like an app.</footer>
+<script>
+var APPS=[
+ // Faith
+ {g:"Faith",n:"Names of Jesus",d:"Advent quiet time",i:"✝️",u:"https://rapodacas.github.io/names-of-jesus/"},
+ {g:"Faith",n:"The Manger & the Majesty",d:"Christmas devotional",i:"👑",u:"https://rapodacas.github.io/manger-and-majesty/"},
+ // Madres Softball
+ {g:"Madres Softball",n:"Spirit Wear Order",d:"Jersey & gear order form",i:"👕",u:"https://rapodacas.github.io/madres-spirit-wear/"},
+ {g:"Madres Softball",n:"Tournament Prep",d:"Swipeable coaching cards",i:"🧠",u:"https://rapodacas.github.io/madres-spirit-wear/prep/"},
+ {g:"Madres Softball",n:"Lineups",d:"Beast-mode lineup builder",i:"📋",u:"https://rapodacas.github.io/beast-mode-lineups/"},
+ {g:"Madres Softball",n:"Draft Board",d:"Softball draft board",i:"📝",u:"https://rapodacas.github.io/draft_app/"},
+ {g:"Madres Softball",n:"Tryout App",d:"Manage tryout players",i:"🥎",u:"https://rapodacas.github.io/egsl_tryout_app/"},
+ // Family
+ {g:"Family",n:"29 Years — Raoul & Roxy",d:"Anniversary food tour",i:"❤️",u:"https://rapodacas.github.io/sd-food-tour/"},
+ {g:"Family",n:"Family Beach Day",d:"Beach day plan",i:"🏖️",u:"https://rapodacas.github.io/beach-day/"},
+ {g:"Family",n:"La Hacienda Build",d:"Backyard apartment build",i:"🏗️",u:"https://rapodacas.github.io/apartment-plan/"},
+ {g:"Family",n:"Benefits Tracker",d:"Family benefits claims",i:"🩺",u:"https://rapodacas.github.io/benefits-tracker/"},
+ {g:"Family",n:"Benefits Data Model",d:"Benefits data model v1",i:"🗂️",u:"https://rapodacas.github.io/benefits-model/"},
+ {g:"Family",n:"Home Logs",d:"Property utility logs",i:"🏠",u:"https://rapodacas.github.io/home-logs/"},
+ // Community & Work
+ {g:"Community & Work",n:"Poly's Compass",d:"Home care registry",i:"🧭",u:"https://rapodacas.github.io/madness-care/"},
+ {g:"Community & Work",n:"The Village",d:"Special-needs support registry",i:"🤝",u:"https://rapodacas.github.io/the-village/"},
+ {g:"Community & Work",n:"PrivateMind",d:"Private local-first AI",i:"🔒",u:"https://rapodacas.github.io/privatemind/"}
+];
+var main=document.getElementById('main'),empty=document.getElementById('empty'),q=document.getElementById('q');
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function render(filter){
+ filter=(filter||'').trim().toLowerCase();
+ main.innerHTML='';var shown=0,order=[],seen={};
+ APPS.forEach(function(a){if(!seen[a.g]){seen[a.g]=1;order.push(a.g)}});
+ order.forEach(function(gname){
+  var items=APPS.filter(function(a){return a.g===gname && (!filter || (a.n+' '+a.d+' '+a.g).toLowerCase().indexOf(filter)>=0)});
+  if(!items.length)return;shown+=items.length;
+  var h=document.createElement('div');h.className='group';h.textContent=gname;main.appendChild(h);
+  var grid=document.createElement('div');grid.className='grid';
+  items.forEach(function(a){
+   var w=document.createElement('div');w.className='cardwrap';
+   w.innerHTML='<a class="card" href="'+esc(a.u)+'"><span class="ico">'+a.i+'</span>'+
+     '<span class="meta"><span class="name">'+esc(a.n)+'</span><span class="desc">'+esc(a.d)+'</span></span></a>';
+   grid.appendChild(w);
+  });
+  main.appendChild(grid);
+ });
+ empty.style.display=shown?'none':'block';
+}
+q.addEventListener('input',function(){render(q.value)});
+render('');
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+</script>
+</body>
+</html>

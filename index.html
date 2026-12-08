@@ -47,6 +47,18 @@ a.card:active{transform:scale(.97);border-color:#3b6ea5;background:#16202f}
 .empty{color:#6f869b;text-align:center;padding:40px 0;font-size:15px;display:none}
 footer{max-width:720px;margin:26px auto 0;color:#56708a;font-size:11px;text-align:center}
 @media(min-width:600px){.cardwrap{width:50%}}
+#viewer{position:fixed;top:0;left:0;right:0;bottom:0;background:#0b0f14;z-index:50;display:none;-webkit-flex-direction:column;flex-direction:column}
+#viewer.on{display:-webkit-flex;display:flex}
+#vbar{-webkit-flex:none;flex:none;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;
+  padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:#0e1826;border-bottom:1px solid #1e2a3a}
+#vback{-webkit-flex:none;flex:none;font-family:inherit;font-size:15px;font-weight:600;color:#9fd0ff;background:transparent;
+  border:0;padding:8px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#vback:active{opacity:.6}
+#vtitle{-webkit-flex:1;flex:1;min-width:0;text-align:center;font-size:16px;font-weight:650;
+  white-space:nowrap;overflow:hidden;padding:0 4px}
+#vopen{-webkit-flex:none;flex:none;color:#8aa0b4;text-decoration:none;font-size:19px;padding:8px 10px}
+#vopen:active{opacity:.6}
+#vframe{-webkit-flex:1;flex:1;width:100%;border:0;background:#0b0f14}
 </style>
 </head>
 <body>
@@ -58,6 +70,14 @@ footer{max-width:720px;margin:26px auto 0;color:#56708a;font-size:11px;text-alig
 <main id="main"></main>
 <p class="empty" id="empty">No apps match that.</p>
 <footer>Add to Home Screen to use it like an app. · New apps appear here automatically.</footer>
+<div id="viewer">
+  <div id="vbar">
+    <button id="vback" type="button">&#8249; Apps</button>
+    <span id="vtitle"></span>
+    <a id="vopen" href="#" target="_blank" rel="noopener" title="Open in browser">&#8599;</a>
+  </div>
+  <iframe id="vframe" title="App" allow="microphone; fullscreen; clipboard-write; geolocation" referrerpolicy="no-referrer-when-downgrade"></iframe>
+</div>
 <script>
 var OWNER='rapodacas';
 var CACHE_KEY='myapps_cache_v2';
@@ -91,7 +111,7 @@ var RECENT_MAX=6;
 function pretty(n){return n.replace(/[-_]+/g,' ').replace(/\b\w/g,function(c){return c.toUpperCase()});}
 function appFromRepo(r){var o=OVER[r.name]||{};return {repo:r.name,t:o.t||pretty(r.name),i:o.i||'✨',g:o.g||'More',d:o.d||r.description||'',u:'https://'+OWNER+'.github.io/'+r.name+'/',p:r.pushed_at?Date.parse(r.pushed_at):0};}
 function buildList(repos){
- var apps=repos.filter(function(r){return r.has_pages&&!r.fork&&!r.archived;}).map(appFromRepo);
+ var apps=repos.filter(function(r){return r.has_pages&&!r.fork&&!r.archived&&r.name!==OWNER+'.github.io';}).map(appFromRepo);
  var pmap={};apps.forEach(function(a){pmap[a.repo]=a.p;});
  EXTRAS.forEach(function(e){var base=e.repo.split('/')[0];apps.push({repo:e.repo,t:e.t,i:e.i,g:e.g,d:e.d,u:e.u,p:pmap[base]||0});});
  return apps;
@@ -109,7 +129,7 @@ function ago(ms){if(!ms)return '';var s=(Date.now()-ms)/1000;if(s<90)return 'jus
 
 function cardHTML(a,showTag){
  var tag=showTag?'<span class="tag">'+(OPENS[a.u]&&OPENS[a.u]>=(a.p||0)?'opened ':'updated ')+esc(ago(score(a)))+'</span>':'';
- return '<a class="card" href="'+esc(a.u)+'"><span class="ico">'+a.i+'</span>'+
+ return '<a class="card" href="'+esc(a.u)+'" data-id="'+esc(a.repo)+'"><span class="ico">'+a.i+'</span>'+
    '<span class="meta"><span class="name">'+esc(a.t)+'</span>'+(a.d?'<span class="desc">'+esc(a.d)+'</span>':'')+tag+'</span></a>';
 }
 function section(title,items,recent,showTag){
@@ -147,16 +167,37 @@ var current=cacheGet()||seedApps();
 render(current,'');
 q.addEventListener('input',function(){render(current,q.value);});
 
-// Record a tap as "most recently accessed" (sync write completes before navigation).
+// Record a tap as "most recently accessed", then open the app inside the shell.
 main.addEventListener('click',function(e){
  var el=e.target,c=null;while(el&&el!==main){if(el.tagName==='A'&&el.className.indexOf('card')>=0){c=el;break;}el=el.parentNode;}
- if(!c)return;var u=c.getAttribute('href');OPENS[u]=Date.now();try{localStorage.setItem(OPENS_KEY,JSON.stringify(OPENS));}catch(_){}
+ if(!c)return;
+ if(e.metaKey||e.ctrlKey||e.shiftKey||e.button===1)return; // let new-tab gestures work
+ var u=c.getAttribute('href');OPENS[u]=Date.now();try{localStorage.setItem(OPENS_KEY,JSON.stringify(OPENS));}catch(_){}
+ e.preventDefault();
+ location.hash='#'+encodeURIComponent(c.getAttribute('data-id'));
 },true);
+
+// --- App shell (iframe host): open any app without leaving the launcher ---
+var viewer=document.getElementById('viewer'),vframe=document.getElementById('vframe'),
+    vtitle=document.getElementById('vtitle'),vback=document.getElementById('vback'),vopen=document.getElementById('vopen');
+var BASE_TITLE=document.title;
+function findApp(id){for(var i=0;i<current.length;i++){if(current[i].repo===id)return current[i];}return null;}
+function showApp(a){vtitle.textContent=a.t;vopen.href=a.u;if(vframe.src!==a.u)vframe.src=a.u;viewer.className='on';document.title=a.t;}
+function showGrid(){viewer.className='';vframe.src='about:blank';document.title=BASE_TITLE;render(current,q.value);}
+function syncFromHash(){
+ var id=decodeURIComponent((location.hash||'').replace(/^#/,''));
+ if(!id){if(viewer.className==='on')showGrid();return;}
+ var a=findApp(id);
+ if(a)showApp(a); // if not found yet (new app pre-fetch), re-checked after fetch resolves
+}
+vback.onclick=function(){location.hash='';};
+window.addEventListener('hashchange',syncFromHash);
+syncFromHash(); // honor a deep link (e.g. reopened PWA on #names-of-jesus) at startup
 
 // Live auto-discovery: list every public repo that has GitHub Pages enabled.
 fetch('https://api.github.com/users/'+OWNER+'/repos?per_page=100&type=owner&sort=pushed',{headers:{'Accept':'application/vnd.github+json'}})
  .then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json();})
- .then(function(repos){if(!Array.isArray(repos)||!repos.length)return;var apps=buildList(repos);if(!apps.length)return;current=apps;cacheSet(apps);render(apps,q.value);})
+ .then(function(repos){if(!Array.isArray(repos)||!repos.length)return;var apps=buildList(repos);if(!apps.length)return;current=apps;cacheSet(apps);render(apps,q.value);syncFromHash();})
  .catch(function(){/* offline or rate-limited: keep cached/seed list */});
 
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}

@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="My Apps">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -59,9 +60,27 @@ footer{max-width:720px;margin:26px auto 0;color:#56708a;font-size:11px;text-alig
 #vopen{-webkit-flex:none;flex:none;color:#8aa0b4;text-decoration:none;font-size:19px;padding:8px 10px}
 #vopen:active{opacity:.6}
 #vframe{-webkit-flex:1;flex:1;width:100%;border:0;background:#0b0f14}
+#gate{position:fixed;top:0;left:0;right:0;bottom:0;background:#0b0f14;z-index:100;
+  background-image:radial-gradient(900px 420px at 50% -8%,rgba(60,110,160,.22),transparent 60%);
+  display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;
+  -webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;
+  padding:24px calc(env(safe-area-inset-left) + 24px) 24px calc(env(safe-area-inset-right) + 24px);text-align:center}
+#gate.hide{display:none}
+#gate .glock{font-size:40px;margin-bottom:12px}
+#gate h2{margin:0 0 6px;font-size:22px}
+#gate p{color:#8aa0b4;font-size:14px;margin:0 0 22px;max-width:300px;line-height:1.4}
+#gbtn{min-height:44px;display:-webkit-flex;display:flex;-webkit-justify-content:center;justify-content:center}
+#gerr{color:#ff9b9b;font-size:13px;margin-top:16px;min-height:18px;max-width:300px;line-height:1.4}
 </style>
 </head>
 <body>
+<div id="gate">
+  <div class="glock">&#128274;</div>
+  <h2>My Apps</h2>
+  <p>Private. Sign in with Google to continue.</p>
+  <div id="gbtn"></div>
+  <div id="gerr"></div>
+</div>
 <header>
   <div class="row"><h1>My Apps</h1><span class="count" id="count"></span></div>
   <p class="sub">Every app, auto-updated · recent first · tap to open</p>
@@ -201,6 +220,45 @@ fetch('https://api.github.com/users/'+OWNER+'/repos?per_page=100&type=owner&sort
  .catch(function(){/* offline or rate-limited: keep cached/seed list */});
 
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
+
+// --- First security layer: Google sign-in gate (allow only Raoul) ---
+// NOTE: client-side gate only. It hides the hub UI; it does NOT enforce access to
+// the individual app URLs (those are public). Real enforcement = Cloudflare Access.
+var GSI_CLIENT_ID='502600709324-u90b4c7cuhe7qc439u5vcbjtval1tb9d.apps.googleusercontent.com';
+var ALLOWED=['raoul.fresno@gmail.com'];
+var AUTH_KEY='myapps_auth_v1';
+var AUTH_DAYS=30;
+var gate=document.getElementById('gate'),gerr=document.getElementById('gerr');
+function authValid(){try{var a=JSON.parse(localStorage.getItem(AUTH_KEY));return (a&&ALLOWED.indexOf(a.email)>=0&&a.exp>Date.now())?a:null;}catch(e){return null;}}
+function setAuth(email){try{localStorage.setItem(AUTH_KEY,JSON.stringify({email:email,exp:Date.now()+AUTH_DAYS*864e5}));}catch(e){}}
+function clearAuth(){try{localStorage.removeItem(AUTH_KEY);}catch(e){}}
+function b64url(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return atob(s);}
+function parseJWT(t){try{return JSON.parse(decodeURIComponent(escape(b64url((t||'').split('.')[1]||''))));}catch(e){return null;}}
+function closeGate(){gate.className='hide';}
+function openGate(){gate.className='';}
+function onCred(resp){
+ var p=parseJWT(resp&&resp.credential);
+ if(!p){gerr.textContent='Sign-in failed — try again.';return;}
+ var okAud=(p.aud===GSI_CLIENT_ID), okIss=(''+p.iss).indexOf('accounts.google.com')>=0,
+     email=(''+(p.email||'')).toLowerCase(), okEmail=(p.email_verified&&ALLOWED.indexOf(email)>=0);
+ if(!(okAud&&okIss&&okEmail)){
+  gerr.textContent='This app is private. That Google account isn’t allowed.';
+  clearAuth();try{google.accounts.id.disableAutoSelect();}catch(e){}
+  return;
+ }
+ gerr.textContent='';setAuth(email);closeGate();
+}
+function initGate(){
+ if(authValid()){closeGate();return;}
+ openGate();
+ if(!window.google||!google.accounts||!google.accounts.id){setTimeout(initGate,200);return;}
+ try{
+  google.accounts.id.initialize({client_id:GSI_CLIENT_ID,callback:onCred,auto_select:true,cancel_on_tap_outside:false,itp_support:true});
+  google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'filled_blue',size:'large',type:'standard',shape:'pill',text:'signin_with',logo_alignment:'center'});
+  google.accounts.id.prompt();
+ }catch(e){gerr.textContent='Could not start Google sign-in here.';}
+}
+initGate();
 </script>
 </body>
 </html>

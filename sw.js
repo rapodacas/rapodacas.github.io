@@ -3,7 +3,7 @@
 // e.g. /manger-and-majesty/) goes STRAIGHT TO THE NETWORK and is never cached here,
 // so an updated app is never served stale. The scope is the site root ("/"), which
 // would otherwise put this worker in front of every app.
-var CACHE='myapps-v2';
+var CACHE='myapps-v3';
 var SHELL=['./','./index.html','./manifest.json','./icon-180.png','./icon-512.png'];
 
 self.addEventListener('install',function(e){
